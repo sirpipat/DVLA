@@ -58,7 +58,7 @@ function varargout = querystack(station, location, minradius, ...
 % SEE ALSO:
 % QUERYSTACK_ROUTINE, READQUERYSTACK, QUERYSOT
 %
-% Last modified by spipatprathanporn@ucsd.edu, 10/12/2026
+% Last modified by spipatprathanporn@ucsd.edu, 12/17/2026
 
 % tracking the elapsed time
 tic;
@@ -79,7 +79,15 @@ if isempty(evs_str_in)
         'MaximumMagnitude', maxmag, ...
         'StartTime', starttime, ...
         'EndTime', endtime);
-    
+
+    % remove obviously land events
+    [lons, lats, isocean] = isoceanmap(1/2, 5, 0);
+    lons = [-0.5 lons 360.5];
+    isocean = [isocean(:,end), isocean, isocean(:,1)];
+    isoceanevents = interp2(lons, lats, isocean, ...
+        mod([evs.PreferredLongitude], 360), [evs.PreferredLatitude], ...
+        'nearest');
+    evs = evs(isoceanevents);
     N = length(evs);
         
     % sort events by time
@@ -105,6 +113,8 @@ for ii = 1:N
         grcdist([evs_str.PreferredLongitude(ii) ...
         evs_str.PreferredLatitude(ii)], location);
     evs_str.tT(ii) = evs_str.distkm(ii) / 1.51;
+    [~, evs_str.baz(ii)] = azim([evs_str.PreferredLongitude(ii) ...
+        evs_str.PreferredLatitude(ii)], location);
 end
 
 %% Part 2: constuct a query csv
@@ -114,6 +124,7 @@ query_str.location = repmat({''}, N, 1);
 query_str.channel = repmat({''}, N, 1);
 query_str.starttime = repmat({''}, N, 1);
 query_str.endtime = repmat({''}, N, 1);
+query_str.backazimuth = repmat({''}, N, 1);
 for ii = 1:N
     dt_origin = datetime(evs_str.PreferredTime(ii), ...
         'Format', 'uuuu-MM-dd''T''HH:mm:ss.SSSSSS');
@@ -130,14 +141,20 @@ for ii = 1:N
     query_str.channel{ii} = words{4};
     query_str.starttime{ii} = string(dt_begin);
     query_str.endtime{ii} = string(dt_end);
+    query_str.backazimuth{ii} = evs_str.baz(ii);
 end
 query_T = struct2table(query_str);
 csvname = fullfile(outputdir, sprintf('%s_query.csv', mfilename));
 writetable(query_T, csvname);
 
 %% Part 3: query the seismograms
-command = sprintf('%s %s/irisFetch/seismo_fetch.py', getenv('PYTHON'), ...
-    getenv('DVLA'));
+if strcmp(indeks(words{4}, 'end'), 'R')
+    command = sprintf('%s %s/irisFetch/seismo_fetch2.py', getenv('PYTHON'), ...
+        getenv('DVLA'));
+else
+    command = sprintf('%s %s/irisFetch/seismo_fetch.py', getenv('PYTHON'), ...
+        getenv('DVLA'));
+end
 command = sprintf('%s --fname %s', command, csvname);
 command = sprintf('%s --client IRIS --outdir %s', command, outputdir);
 command = sprintf('%s --format sac', command);
