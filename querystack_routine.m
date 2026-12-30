@@ -57,7 +57,7 @@ function varargout = querystack_routine(station, location, minradius, ...
 % SEE ALSO:
 % QUERYSTACK, READQUERYSTACK, QUERYSOT_ROUTINE
 %
-% Last modified by spipatprathanporn@ucsd.edu, 11/03/2026
+% Last modified by spipatprathanporn@ucsd.edu, 12/30/2026
 
 defval('evs_str_in', [])
 
@@ -85,7 +85,8 @@ try
         minradius, maxradius, minmag, maxmag, starttime, endtime, ...
         maxduration, name, evs_str_in);
 catch ME
-    if contains(ME.message, 'Index exceeds array bounds.')
+    if contains(ME.message, {'Index exceeds array bounds.', ...
+            'Dot indexing is not supported for variables of this type.'})
         fprintf('Split task into half\n')
         dt_half = dt_start + 0.5 * (dt_end - dt_start);
         % don't immediately spam requests
