@@ -18,7 +18,7 @@ function figs = dvlaptplot(z, t, data, c, tipe)
 % OUTPUT:
 % figs       figure handles
 %
-% Last modified by spipatprathanporn@ucsd.edu, 11/16/2026
+% Last modified by spipatprathanporn@ucsd.edu, 12/30/2026
 
 % tipe
 % 1 - vertical slowness (dt/dz)
@@ -74,11 +74,16 @@ pt = zeros([length(eta) length(t)]);
 zs = zeros(size(pt));
 
 % Stack the seismograms
+zmid = (z(end) + z(1)) / 2;
 for jj = 1:length(eta)
-    xs = data(1,:) / median(abs(data(1,:)));
+    %xs = data(1,:) / median(abs(data(1,:)));
+    xs = interp1(t + eta(jj) * (z(1) - zmid), ...
+        data(1,:) / max(abs((data(1,:)))), t, 'linear', 0);
     for ii = 2:length(z)
-        xs = xs + interp1(t + eta(jj) * (z(ii) - z(1)), ...
-            data(ii,:) / max(median(abs(data(ii,:))), 1), t, 'linear', 0);
+        %xs = xs + interp1(t + eta(jj) * (z(ii) - z(1)), ...
+        %    data(ii,:) / max(median(abs(data(ii,:))), 1), t, 'linear', 0);
+        xs = xs + interp1(t + eta(jj) * (z(ii) - zmid), ...
+            data(ii,:) / max(max(abs(data(ii,:))), 1), t, 'linear', 0);
     end
     xs_mvar = movvar(xs, N);
     pt(jj,:) = xs_mvar;
@@ -110,6 +115,7 @@ fig2 = figure(2);
 clf
 set(gcf, 'Units', 'inches', 'Position', [0 1 8 6])
 imagesc([t(1) t(end)], [yval(1) yval(end)], pt.^0.5)
+%imagesc([t(1) t(end)], [yval(1) yval(end)], zs)
 axis xy
 grid on
 set(gca, 'FontSize', 12, 'TickDir', 'out', 'Box', 'on')
@@ -119,6 +125,7 @@ ylabel(ytext)
 colormap('jet')
 cb = colorbar;
 set(cb.Label, 'String', '1-s moving std')
+%set(cb.Label, 'String', 'stack')
 set(cb, 'TickDirection', 'both')
 %set(gca, "ylim", [0 1] .* ylim)
 set(gcf, 'Renderer', 'painters')
