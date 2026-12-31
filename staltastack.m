@@ -33,17 +33,14 @@ function varargout = staltastack(ddir, evs_str, station, location, sta, ...
 % SEE ALSO:
 % QUERYSTACK, READQUERYSTACK, QUERYSTACK_ROUTINE
 %
-% Last modified by spipatprathanporn@ucsd.edu, 11/16/2026
-
+% Last modified by spipatprathanporn@ucsd.edu, 12/30/2026
 
 N = length(evs_str.PreferredTime);
 
 % output format from instrument response remove function
 resp_output_fmt = 'velocity';
 
-% compute the origin datetime
-evs_str.dt_origin = datetime(evs_str.PreferredTime, 'TimeZone', 'UTC', ...
-    'Format', 'uuuu-MM-dd''T''HH:mm:ss.SSSSSS');
+
 
 %% read seismograms and stack stalta
 distcount = zeros(1,200);
@@ -52,6 +49,10 @@ ii_used = false(N,1);
 
 for ii = 1:N
     try
+        % compute the origin datetime
+        evs_str.dt_origin(ii) = datetime(evs_str.PreferredTime(ii), ...
+            'TimeZone', 'UTC', 'Format', 'uuuu-MM-dd''T''HH:mm:ss.SSSSSS');
+
         % read local station seismograms for event ii
         dt_origin = evs_str.dt_origin(ii);
         dt_begin = dt_origin - minutes(1);
@@ -79,6 +80,9 @@ for ii = 1:N
             elseif contains(fname, 'BHE')
                 fprintf('Try reading channel BH2 instead of BHE ...\n')
                 fname = replace(fname, 'BHE', 'BH2');
+            elseif contains(fname, '00')
+                fprintf('Try reading location -- instead of 00 ...\n')
+                fname = replace(fname, '.00.', '.--.');
             else
                 ME.getReport()
                 fprintf("Don't know how to handle. Move on.\n")
@@ -150,30 +154,7 @@ for ii = 1:N
     end
 end
 
-%% stack the stalta
-
-% for ii = 1:N
-%     if ~isempty(tr(ii).t) && ~isempty(tr(ii).ratio) && ...
-%             max(tr(ii).ratio) > 1
-%         try
-%             whbin = ceil(2*evs_str.distdeg(ii));
-%             tr(ii).ratio(isnan(tr(ii).ratio)) = 0;
-%             rstack(:,whbin) = rstack(:,whbin) + tr(ii).ratio;
-%             distcount(whbin) = distcount(whbin) + 1;
-%             [evs_str.ratio_max(ii), imax] = max(tr(ii).ratio);
-%             evs_str.t_ratio_max(ii) = tr(ii).t(imax);
-%             ii_used(ii) = true;
-%         catch ME
-%             ME.getReport()
-%             evs_str.ratio_max(ii) = nan;
-%             evs_str.t_ratio_max(ii) = nan;
-%             keyboard
-%         end
-%     else
-%         evs_str.ratio_max(ii) = nan;
-%         evs_str.t_ratio_max(ii) = nan;
-%     end
-% end
+%% normalize the stalta
 rstack = rstack ./ distcount;
 
 fn = fieldnames(evs_str);
@@ -254,7 +235,7 @@ plotcont;
 h = plotplates;
 set(h, 'Color', 'r', 'LineWidth', 1)
 cb = colorbar;
-cbticklabels = round(10 .^ get(cb, 'Ticks'));
+cbticklabels = unique(round(10 .^ get(cb, 'Ticks')));
 colormap(jet(2*(length(cbticklabels)-1)))
 set(cb, 'TickDirection', 'out', 'Ticks', log10(cbticklabels), ...
     'TickLabels', cbticklabels, 'FontSize', 11)
